@@ -126,6 +126,9 @@
     <p class="eyebrow" style="margin: 0 0 28px; color: #23382C">03 — Trabajos · Wyndham Garden Campana</p>
     <h2 class="serif d2 reveal" style="color: #23382C; max-width: 860px">Una experiencia.<br><em style="color: #66795D">Tres maneras de contarla.</em></h2>
   </div>
+  <div class="hs" data-hs>
+    <div class="hs-sticky">
+      <div class="hs-track">
   <article id="produccion-01" style="background: #F4F1E8; color: #202521; padding: clamp(64px,8vw,128px) 0">
     <div class="wrap">
       <div class="prod">
@@ -216,6 +219,10 @@
       </div>
     </div>
   </article>
+      </div>
+      <div class="hs-ui" aria-hidden="true"><span class="hs-count"><b>01</b>&#8202;/&#8202;03</span><span class="hs-bar"><i></i></span><span class="hs-hint">Deslizá</span></div>
+    </div>
+  </div>
 </section>
 
 <!-- 04 VALOR -->
@@ -360,6 +367,88 @@ document.addEventListener('play', function (e) {
       setTimeout(function () { if (v.webkitDisplayingFullscreen) v.webkitExitFullscreen(); }, 0);
     });
   });
+})();
+/* Trabajos: recorrido horizontal.
+   Computadora: la sección queda fija y el scroll vertical desplaza las producciones hacia el costado.
+   Celular: carrusel que se desliza con el dedo. Sin movimiento reducido ni pantallas bajas: vista apilada. */
+(function () {
+  var hs = document.querySelector('[data-hs]');
+  if (!hs) return;
+  var sticky = hs.querySelector('.hs-sticky'), track = hs.querySelector('.hs-track');
+  var slides = [].slice.call(track.children), n = slides.length;
+  var num = hs.querySelector('.hs-count b'), bar = hs.querySelector('.hs-bar i');
+  var mqWide = window.matchMedia('(min-width: 900px) and (min-height: 660px) and (hover: hover) and (pointer: fine)');
+  var mqCalm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var mode = '', dist = 0, ticking = false;
+
+  function setProgress(p) {
+    p = Math.min(1, Math.max(0, p));
+    bar.style.transform = 'scaleX(' + ((p * (n - 1) + 1) / n) + ')';
+    num.textContent = ('0' + (Math.round(p * (n - 1)) + 1)).slice(-2);
+  }
+  function measure() {
+    var next = mqWide.matches && !mqCalm.matches ? 'pinned' : (mqWide.matches ? '' : 'swipe');
+    if (next !== mode) {
+      hs.classList.remove('is-pinned', 'is-swipe');
+      track.style.transform = ''; hs.style.height = '';
+      slides.forEach(function (s) { var t = s.querySelector('.prod-txt'); if (t) t.style.transform = ''; });
+      if (next) hs.classList.add('is-' + next);
+      mode = next;
+    }
+    if (mode === 'pinned') {
+      dist = track.scrollWidth - window.innerWidth;
+      hs.style.height = (dist + window.innerHeight) + 'px';
+    }
+    update();
+  }
+  function update() {
+    ticking = false;
+    if (mode === 'pinned') {
+      var p = dist > 0 ? (window.scrollY - hs.offsetTop) / dist : 0;
+      p = Math.min(1, Math.max(0, p));
+      var x = p * dist;
+      track.style.transform = 'translate3d(' + (-x) + 'px,0,0)';
+      /* leve profundidad: el texto viaja un poco más lento que el video */
+      slides.forEach(function (s, i) {
+        var t = s.querySelector('.prod-txt');
+        if (t) t.style.transform = 'translate3d(' + ((i * window.innerWidth - x) * -0.08) + 'px,0,0)';
+      });
+      setProgress(p);
+    } else if (mode === 'swipe') {
+      var max = track.scrollWidth - track.clientWidth;
+      setProgress(max > 0 ? track.scrollLeft / max : 0);
+    }
+  }
+  function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(update); } }
+
+  window.addEventListener('scroll', onScroll, { passive: true });
+  track.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', measure);
+  window.addEventListener('load', measure);
+  [mqWide, mqCalm].forEach(function (m) { (m.addEventListener ? m.addEventListener('change', measure) : m.addListener(measure)); });
+
+  /* Teclado: si el foco entra en una producción, la pantalla va hasta ella. */
+  slides.forEach(function (s, i) {
+    s.addEventListener('focusin', function () {
+      if (mode !== 'pinned' || n < 2) return;
+      var y = hs.offsetTop + dist * (i / (n - 1));
+      if (Math.abs(window.scrollY - y) > 4) window.scrollTo({ top: y, behavior: 'auto' });
+    });
+  });
+
+  measure();
+})();
+
+/* Un video que sale de la pantalla se pausa solo. */
+(function () {
+  if (!('IntersectionObserver' in window)) return;
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      var v = e.target.querySelector('video');
+      if (v && !e.isIntersecting && !v.paused) v.pause();
+    });
+  }, { threshold: 0.25 });
+  document.querySelectorAll('.player').forEach(function (p) { io.observe(p); });
 })();
 </script>
 </body>
